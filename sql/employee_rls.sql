@@ -105,7 +105,26 @@ create policy admins_delete
 
 
 -- -----------------------------------------------------------------------------
--- 5. Lock down grants
+-- 5. Column-level integrity constraints
+-- -----------------------------------------------------------------------------
+-- These sit alongside RLS: RLS controls which rows/actions a role may touch,
+-- these constraints keep the data itself sane regardless of who writes it.
+
+-- role must be one of the values the policies above actually understand.
+alter table public.employees drop constraint if exists employees_role_check;
+alter table public.employees
+  add constraint employees_role_check
+  check (role in ('employee', 'manager', 'admin'));
+
+-- an employee can't be listed as their own manager.
+alter table public.employees drop constraint if exists employees_not_own_manager_check;
+alter table public.employees
+  add constraint employees_not_own_manager_check
+  check (manager_id is null or manager_id <> supabase_user_id);
+
+
+-- -----------------------------------------------------------------------------
+-- 6. Lock down grants
 -- -----------------------------------------------------------------------------
 -- Remove any broad default/legacy grants so table access is governed only by
 -- the RLS policies above. anon gets nothing; authenticated gets the
