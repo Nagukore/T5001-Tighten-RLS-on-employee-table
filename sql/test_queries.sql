@@ -94,3 +94,21 @@ set local role anon;
 select * from public.employees;
 
 reset role;
+
+
+-- -----------------------------------------------------------------------------
+-- Scenario E: column-level constraints (as admin, so RLS itself isn't the
+-- thing under test - only the CHECK constraints are)
+-- -----------------------------------------------------------------------------
+set local "request.jwt.claims" = '{"sub":"admin_uuid","role":"authenticated"}';
+set local role authenticated;
+
+-- Expected: fails - employees_role_check rejects roles outside the known set.
+insert into public.employees (supabase_user_id, name, role, department, manager_id)
+values ('other_uuid', 'Bad Role', 'superuser', 'Sales', 'manager_uuid');
+
+-- Expected: fails - employees_not_own_manager_check rejects self-management.
+insert into public.employees (supabase_user_id, name, role, department, manager_id)
+values ('other_uuid', 'Self Managed', 'employee', 'Sales', 'other_uuid');
+
+reset role;
